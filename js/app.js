@@ -1,12 +1,15 @@
 import {
   APERTURE_STOPS,
   DEFAULTS,
+  FOCAL_STOPS,
   FRAME_IDS,
   GATES,
   ISO_STOPS,
   SHUTTER_STOPS,
   approximateLuminanceFromY,
   centerWeightedY,
+  defaultFocal,
+  focalAfterFilmChange,
   formatValue,
   frameOnSource,
   gateFor,
@@ -16,6 +19,7 @@ import {
   meterReading,
   nearestStop,
   previewCaption,
+  previewFrameRect,
   referenceCropRect,
   roleName,
 } from "./exposure.js";
@@ -26,8 +30,7 @@ const state = {
   lastExact: { iso: null, shutter: null, aperture: null },
   film: "135",
   frameId: "6x6",
-  focal: 50,
-  focalTouched: false,
+  focal: defaultFocal("135"),
   save: true,
   camera: "pending",
   reading: null,
@@ -118,18 +121,8 @@ function layoutFrame() {
   const rect = preview.getBoundingClientRect();
   if (rect.width < 10 || rect.height < 10) return;
   const gate = gateFor(state.film, state.frameId);
-  const marginX = 16;
-  const marginY = 18;
-  const maxW = rect.width - marginX * 2;
-  const maxH = rect.height - marginY * 2 - 16;
-  let w = maxW;
-  let h = w / gate.ratio;
-  if (h > maxH) {
-    h = maxH;
-    w = h * gate.ratio;
-  }
-  const left = (rect.width - w) / 2;
-  const top = (rect.height - h) / 2 - 4;
+  const box = previewFrameRect(rect.width, rect.height, gate, state.focal);
+  const { x: left, y: top, w, h } = box;
   els.frame.style.width = `${w}px`;
   els.frame.style.height = `${h}px`;
   els.frame.style.left = `${left}px`;
@@ -142,6 +135,7 @@ function layoutFrame() {
   els.ellipse.style.top = `${top + (h - ellipseH) / 2}px`;
   els.frame.dataset.ratio = gate.ratioLabel;
   els.frame.dataset.film = state.film;
+  els.frame.dataset.focal = String(state.focal);
 }
 
 function renderColumns() {
@@ -252,9 +246,7 @@ function render() {
   for (const chip of els.chips.querySelectorAll("[data-frame]")) {
     chip.setAttribute("aria-pressed", chip.dataset.frame === state.frameId ? "true" : "false");
   }
-  if (document.activeElement !== els.focal) {
-    els.focal.value = String(state.focal);
-  }
+  els.focal.querySelector(".focal-value").textContent = String(state.focal);
   renderColumns();
   renderLock();
   layoutFrame();
@@ -274,20 +266,23 @@ function setComputed(key) {
 
 function setFilm(film) {
   if (state.reading) return;
+  const previous = state.film;
   state.film = film;
-  if (!state.focalTouched) state.focal = film === "120" ? 80 : 50;
+  state.focal = focalAfterFilmChange(film, state.focal, previous);
   render();
 }
 
 function openSheet(key) {
-  if (state.reading || key === state.computed) return;
+  if (state.reading) return;
+  if (key !== "focal" && key === state.computed) return;
   sheetKey = key;
-  const title = key === "iso" ? "選擇 ISO" : key === "shutter" ? "選擇快門" : "選擇光圈";
-  els.sheetTitle.textContent = title;
+  const titles = { iso: "選擇 ISO", shutter: "選擇快門", aperture: "選擇光圈", focal: "選擇焦距" };
+  els.sheetTitle.textContent = titles[key];
   els.sheetList.replaceChildren();
-  const current = state.values[key];
+  const current = key === "focal" ? state.focal : state.values[key];
   const options = key === "shutter" ? SHUTTER_STOPS.map((s) => ({ value: s.seconds, label: s.label }))
     : key === "iso" ? ISO_STOPS.map((n) => ({ value: n, label: String(n) }))
+    : key === "focal" ? FOCAL_STOPS.map((n) => ({ value: n, label: String(n) }))
     : APERTURE_STOPS.map((n) => ({ value: n, label: formatValue("aperture", n) }));
   let selectedEl = null;
   for (const option of options) {
@@ -309,7 +304,8 @@ function openSheet(key) {
 
 function chooseSheet(value) {
   if (!sheetKey) return;
-  state.values[sheetKey] = value;
+  if (sheetKey === "focal") state.focal = value;
+  else state.values[sheetKey] = value;
   closeSheet();
   render();
 }
@@ -522,15 +518,7 @@ function bind() {
     state.frameId = chip.dataset.frame;
     render();
   });
-  els.focal.addEventListener("change", () => {
-    const next = Number(els.focal.value);
-    if (next >= 1 && next <= 2000) {
-      state.focal = Math.round(next);
-      state.focalTouched = true;
-    }
-    els.focal.value = String(state.focal);
-    render();
-  });
+  els.focal.addEventListener("click", () => openSheet("focal"));
   els.meter.addEventListener("click", () => {
     meter();
   });

@@ -11,6 +11,9 @@ import {
   evFromApertureShutter,
   evFromLuminance,
   formatAperture,
+  FOCAL_STOPS,
+  defaultFocal,
+  focalAfterFilmChange,
   formatIso,
   formatShutter,
   luminanceFromCamera,
@@ -18,6 +21,7 @@ import {
   meterReading,
   nearestStop,
   previewCaption,
+  previewFrameRect,
   referenceCropRect,
   gateFor,
 } from "../js/exposure.js";
@@ -154,6 +158,29 @@ test("center weight prefers the middle of the gate", () => {
   const uniform = paint(() => false);
   assert.ok(center > corner);
   assert.ok(corner > uniform);
+});
+
+test("focal length is a fixed list, with 50mm on 135 and 75mm on 120", () => {
+  assert.deepEqual(FOCAL_STOPS, [21, 25, 28, 35, 43, 50, 66, 75, 90, 135]);
+  assert.equal(new Set(FOCAL_STOPS).size, FOCAL_STOPS.length);
+  assert.equal(defaultFocal("135"), 50);
+  assert.equal(defaultFocal("120"), 75);
+  assert.equal(nearestStop(80, FOCAL_STOPS).stop, 75);
+  assert.equal(focalAfterFilmChange("120", 50, "135"), 75);
+  assert.equal(focalAfterFilmChange("135", 75, "120"), 50);
+  assert.equal(focalAfterFilmChange("120", 35, "135"), 35);
+  assert.equal(focalAfterFilmChange("135", 80, "120"), 50);
+});
+
+test("preview frame shrinks as the selected focal length grows", () => {
+  const gate = gateFor("135");
+  const wide = previewFrameRect(390, 420, gate, 21);
+  const normal = previewFrameRect(390, 420, gate, 50);
+  const tele = previewFrameRect(390, 420, gate, 135);
+  assert.ok(wide.w > normal.w);
+  assert.ok(normal.w > tele.w);
+  assert.ok(Math.abs(wide.w / wide.h - gate.ratio) < 0.02);
+  assert.ok(Math.abs(tele.w / tele.h - gate.ratio) < 0.02);
 });
 
 test("reference crop tightens as focal length grows", () => {
