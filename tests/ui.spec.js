@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APERTURE_STOPS, ISO_STOPS, SHUTTER_STOPS } from "../js/exposure.js";
+import { APERTURE_STOPS, FOCAL_STOPS, ISO_STOPS, SHUTTER_STOPS } from "../js/exposure.js";
 
 const SHUTTER_LABELS = SHUTTER_STOPS.map((stop) => stop.label);
 const APERTURE_LABELS = APERTURE_STOPS.map((n) => (Number.isInteger(n) ? `F${n}` : `F${n}`));
@@ -19,7 +19,7 @@ test("live 135 layout matches the metering screen", async ({ page }) => {
   await expect(page.locator("[data-key=iso] .role")).toHaveText("輸入");
   await expect(page.getByRole("button", { name: "135" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#chips")).toBeHidden();
-  await expect(page.locator("#focal")).toHaveValue("50");
+  await expect(page.locator(".focal-value")).toHaveText("50");
   await expect(page.locator("#caption")).toContainText("135 · 3:2");
   await expect(page.locator("#frame")).toHaveAttribute("data-ratio", "3:2");
   const box = await page.locator("#meter").boundingBox();
@@ -69,7 +69,7 @@ test("120 frame chips change the gate and the suggested focal length", async ({ 
   await expect(page.getByRole("button", { name: "6×6" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#frame")).toHaveAttribute("data-ratio", "1:1");
   await expect(page.locator("#caption")).toContainText("120 · 6×6 · 1:1");
-  await expect(page.locator("#focal")).toHaveValue("80");
+  await expect(page.locator(".focal-value")).toHaveText("75");
 
   await page.getByRole("button", { name: "6×7" }).click();
   await expect(page.locator("#frame")).toHaveAttribute("data-ratio", "7:6");
@@ -83,7 +83,37 @@ test("120 frame chips change the gate and the suggested focal length", async ({ 
   await page.getByRole("button", { name: "135", exact: true }).click();
   await expect(page.locator("#chips")).toBeHidden();
   await expect(page.locator("#frame")).toHaveAttribute("data-ratio", "3:2");
-  await expect(page.locator("#focal")).toHaveValue("50");
+  await expect(page.locator(".focal-value")).toHaveText("50");
+});
+
+test("focal length is chosen from the list and resizes the frame", async ({ page }) => {
+  await page.getByRole("button", { name: "選擇焦距" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "選擇焦距" })).toBeVisible();
+  await expect(dialog.locator("input")).toHaveCount(0);
+  await expect(dialog.getByRole("option")).toHaveText(FOCAL_STOPS.map(String));
+  await page.screenshot({ path: "/opt/cursor/artifacts/focal-picker.png" });
+  await dialog.getByRole("option", { name: "21", exact: true }).click();
+  await expect(page.locator(".focal-value")).toHaveText("21");
+  await expect(page.locator("#frame")).toHaveAttribute("data-focal", "21");
+  const wide = await page.locator("#frame").boundingBox();
+  await page.screenshot({ path: "/opt/cursor/artifacts/focal-21mm.png" });
+
+  await page.getByRole("button", { name: "選擇焦距" }).click();
+  await page.getByRole("option", { name: "135", exact: true }).click();
+  await expect(page.locator(".focal-value")).toHaveText("135");
+  const tele = await page.locator("#frame").boundingBox();
+  expect(tele.width).toBeLessThan(wide.width - 20);
+  await expect(page.locator("#frame")).toHaveAttribute("data-ratio", "3:2");
+  await page.screenshot({ path: "/opt/cursor/artifacts/focal-135mm.png" });
+
+  await page.getByRole("button", { name: "120", exact: true }).click();
+  await expect(page.locator(".focal-value")).toHaveText("135");
+  await page.getByRole("button", { name: "選擇焦距" }).click();
+  await page.getByRole("option", { name: "75", exact: true }).click();
+  await page.getByRole("button", { name: "135", exact: true }).click();
+  await expect(page.locator(".focal-value")).toHaveText("50");
+  await expect(page.locator("#frame")).toHaveAttribute("data-focal", "50");
 });
 
 test("lock shows exact and nearest, and save toggles the download", async ({ page }) => {

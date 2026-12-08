@@ -50,11 +50,33 @@ export const SHUTTER_STOPS = [
 
 export const APERTURE_STOPS = [0.9, 1, 1.2, 1.4, 1.5, 2, 2.5, 2.8, 4, 5.6, 8, 11, 16, 22];
 
+/** Focal lengths in millimetres, short to long. One entry per stop. */
+export const FOCAL_STOPS = [21, 25, 28, 35, 43, 50, 66, 75, 90, 135];
+
 export const DEFAULTS = {
   iso: 100,
   shutter: 1 / 250,
   aperture: 2,
+  focal135: 50,
+  focal120: 75,
 };
+
+/** 135 stays at 50mm. 120 used to suggest 80mm; 75mm is the nearest listed stop. */
+export function defaultFocal(film) {
+  return film === "120" ? DEFAULTS.focal120 : DEFAULTS.focal135;
+}
+
+/**
+ * Switching film keeps a chosen listed focal length.
+ * An off-list value, or a length that is still the previous film's default,
+ * moves to the new film's default.
+ */
+export function focalAfterFilmChange(nextFilm, currentFocal, previousFilm) {
+  const listed = FOCAL_STOPS.includes(currentFocal);
+  const stillDefault = currentFocal === defaultFocal(previousFilm);
+  if (!listed || stillDefault) return defaultFocal(nextFilm);
+  return currentFocal;
+}
 
 /** Nominal frame gates. Ratios follow the format name; millimetres feed the field-of-view crop. */
 export const GATES = {
@@ -313,6 +335,25 @@ export function centerWeightedY(pixels, width, height, region) {
     }
   }
   return wSum > 0 ? ySum / wSum : 0;
+}
+
+/**
+ * Rectangle of the film camera's angle of view inside a phone preview.
+ * Longer focal lengths shrink the frame. Wider than the phone fills the
+ * available width, then the gate aspect ratio.
+ */
+export function previewFrameRect(previewW, previewH, gate, focalMm, phoneHfovDeg = ASSUMED_PHONE_HFOV_DEG) {
+  const marginX = 16;
+  const marginY = 18;
+  const innerW = Math.max(previewW - marginX * 2, 1);
+  const innerH = Math.max(previewH - marginY * 2, 1);
+  const crop = referenceCropRect(innerW, innerH, gate, focalMm, phoneHfovDeg);
+  return {
+    x: (previewW - innerW) / 2 + crop.x,
+    y: (previewH - innerH) / 2 + crop.y - 4,
+    w: crop.w,
+    h: crop.h,
+  };
 }
 
 /**

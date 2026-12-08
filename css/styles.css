@@ -338,32 +338,21 @@ button, input { font-family: inherit; color: inherit; }
   background: var(--color-panel);
   color: var(--color-muted);
   font-size: 14px;
+  cursor: pointer;
 }
 
-.focal input {
-  width: 3.2ch;
-  border: none;
-  background: transparent;
+.focal-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 16px;
   font-weight: 700;
   color: var(--color-text);
-  text-align: right;
-  padding: 0;
-  margin: 0;
 }
 
-.focal input:focus { outline: none; }
-.focal:focus-within { border-color: var(--color-amber); }
-
-.focal input::-webkit-outer-spin-button,
-.focal input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+.focal:focus-visible {
+  outline: none;
+  border-color: var(--color-amber);
 }
-
-.focal input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 
 .chips {
   display: flex;
