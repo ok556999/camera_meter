@@ -1,0 +1,13 @@
+{
+  "name": "camera-meter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/exposure.test.js",
+    "test:ui": "playwright test",
+    "test:all": "npm test && npm run test:ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0"
+  }
+}
